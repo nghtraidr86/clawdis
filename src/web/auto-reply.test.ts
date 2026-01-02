@@ -205,7 +205,7 @@ describe("partial reply gating", () => {
     await store.cleanup();
   });
 
-  it("defaults to self-only when no config is present", async () => {
+  it("allows all messages when no config is present", async () => {
     vi.mocked(runEmbeddedPiAgent).mockResolvedValue({
       payloads: [{ text: "ok" }],
       meta: {
@@ -214,8 +214,8 @@ describe("partial reply gating", () => {
       },
     });
 
-    // Not self: should be blocked
-    const blocked = await getReplyFromConfig(
+    // Non-self: should be allowed (default behavior after removing routing.allowFrom)
+    const nonSelf = await getReplyFromConfig(
       {
         Body: "hi",
         From: "whatsapp:+999",
@@ -224,11 +224,13 @@ describe("partial reply gating", () => {
       undefined,
       {},
     );
-    expect(blocked).toBeUndefined();
-    expect(runEmbeddedPiAgent).not.toHaveBeenCalled();
+    expect(nonSelf).toEqual({ text: "ok" });
+    expect(runEmbeddedPiAgent).toHaveBeenCalledOnce();
 
-    // Self: should be allowed
-    const allowed = await getReplyFromConfig(
+    vi.mocked(runEmbeddedPiAgent).mockClear();
+
+    // Self: also allowed
+    const selfMessage = await getReplyFromConfig(
       {
         Body: "hi",
         From: "whatsapp:+123",
@@ -237,7 +239,7 @@ describe("partial reply gating", () => {
       undefined,
       {},
     );
-    expect(allowed).toEqual({ text: "ok" });
+    expect(selfMessage).toEqual({ text: "ok" });
     expect(runEmbeddedPiAgent).toHaveBeenCalledOnce();
   });
 });
